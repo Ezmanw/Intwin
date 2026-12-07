@@ -97,7 +97,7 @@ class MainActivity : AppCompatActivity() {
             "Graphics", gpu?.let { "${it.title}. ${it.detail}" } ?: "Checks after root is granted."))
         steps.addView(step(
             if (s.installed) Mark.OK else Mark.TODO, "Linux system",
-            if (s.installed) "Debian with KDE Plasma is installed." else "Debian + KDE Plasma (about 1.5 GB download, ~5 GB on disk)."))
+            if (s.installed) "Debian with KDE Plasma is installed." else "Debian + KDE Plasma (about 700 MB download, ~3 GB on disk)."))
 
         progress.visibility = if (busy) View.VISIBLE else View.GONE
         val running = Session.state == Session.State.RUNNING || Session.state == Session.State.STARTING
@@ -115,12 +115,12 @@ class MainActivity : AppCompatActivity() {
 
     private fun confirmDownload() {
         if (!installer.freeSpaceOk()) {
-            AlertDialog.Builder(this).setTitle("Not enough space").setMessage("Intwin needs about 6 GB free. Free up some space and try again.").setPositiveButton("OK", null).show(); return
+            AlertDialog.Builder(this).setTitle("Not enough space").setMessage("Intwin needs about 4 GB free. Free up some space and try again.").setPositiveButton("OK", null).show(); return
         }
         val metered = (getSystemService(ConnectivityManager::class.java)).let { cm ->
             cm.getNetworkCapabilities(cm.activeNetwork)?.hasCapability(NetworkCapabilities.NET_CAPABILITY_NOT_METERED) != true }
         if (metered) AlertDialog.Builder(this).setTitle("You're not on Wi-Fi")
-            .setMessage("This is a large download (about 1.5 GB). Continue on mobile data?")
+            .setMessage("This is a large download (about 700 MB). Continue on mobile data?")
             .setPositiveButton("Download anyway") { _, _ -> startInstall() }.setNegativeButton("Cancel", null).show()
         else startInstall()
     }

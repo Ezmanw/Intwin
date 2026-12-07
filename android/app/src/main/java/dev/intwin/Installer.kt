@@ -21,7 +21,7 @@ class Installer(private val s: Settings) {
 
     @Volatile var cancelled = false
 
-    fun freeSpaceOk(neededBytes: Long = 6L shl 30): Boolean = s.ctx.filesDir.usableSpace > neededBytes
+    fun freeSpaceOk(neededBytes: Long = 4L shl 30): Boolean = s.ctx.filesDir.usableSpace > neededBytes
 
     fun download(p: Progress) {
         val f = s.downloadFile; f.parentFile!!.mkdirs()
