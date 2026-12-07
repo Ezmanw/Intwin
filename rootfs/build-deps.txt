@@ -1,0 +1,4 @@
+build-essential meson ninja-build git python3-mako python3-yaml python3-packaging
+glslang-tools bison flex libwayland-dev libxkbcommon-dev libdrm-dev libexpat1-dev zlib1g-dev
+libzstd-dev libvulkan-dev libglvnd-dev libelf-dev libwayland-egl-backend-dev wayland-protocols
+libwlroots-0.18-dev

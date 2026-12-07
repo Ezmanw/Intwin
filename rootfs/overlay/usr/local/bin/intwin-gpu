@@ -1,0 +1,33 @@
+#!/bin/sh
+# Detects the GPU stack and prints shell exports for it. Source with:
+#   eval "$(intwin-gpu)"
+# Also writes a human readable status to /run/intwin/gpu.status for the app.
+MESA=/opt/intwin/mesa
+STATUS=/run/intwin/gpu.status
+say() { [ -d /run/intwin ] && printf '%s\n' "$1" > "$STATUS" 2>/dev/null; }
+
+if [ -e /dev/kgsl-3d0 ] && [ -f "$MESA/share/vulkan/icd.d/freedreno_icd.aarch64.json" ]; then
+  # Qualcomm Snapdragon / Adreno on the stock Android kernel (KGSL).
+  # Turnip (Vulkan) talks KGSL directly; Zink gives us OpenGL/GLES on top.
+  say "gpu=adreno-kgsl|Adreno GPU acceleration (Turnip + Zink)"
+  cat <<EOT
+export LD_LIBRARY_PATH=$MESA/lib\${LD_LIBRARY_PATH:+:\$LD_LIBRARY_PATH}
+export VK_DRIVER_FILES=$MESA/share/vulkan/icd.d/freedreno_icd.aarch64.json
+export __EGL_VENDOR_LIBRARY_FILENAMES=$MESA/share/glvnd/egl_vendor.d/50_mesa.json
+export MESA_LOADER_DRIVER_OVERRIDE=zink
+export MESA_GL_VERSION_OVERRIDE=4.6
+export MESA_GLSL_VERSION_OVERRIDE=460
+export INTWIN_GPU=adreno-kgsl
+EOT
+elif ls /dev/dri/renderD* >/dev/null 2>&1; then
+  # Mainline-style kernels: msm (Adreno), panfrost/panthor (Mali), etc.
+  say "gpu=drm|GPU acceleration through the kernel DRM driver"
+  echo "export INTWIN_GPU=drm"
+elif [ -e /dev/mali0 ]; then
+  # Mali with the vendor 'kbase' driver. Mesa has no kbase backend yet.
+  say "gpu=software-mali|Mali GPU found, but its Android driver is not supported yet - using fast software rendering"
+  echo "export LIBGL_ALWAYS_SOFTWARE=1 GALLIUM_DRIVER=llvmpipe INTWIN_GPU=software"
+else
+  say "gpu=software|No usable GPU interface found - using software rendering"
+  echo "export LIBGL_ALWAYS_SOFTWARE=1 GALLIUM_DRIVER=llvmpipe INTWIN_GPU=software"
+fi

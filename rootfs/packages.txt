@@ -1,0 +1,19 @@
+# --- base
+sudo dbus dbus-user-session dbus-x11- locales kmod procps iproute2 iputils-ping curl wget less nano
+util-linux zstd xz-utils fonts-noto-core fonts-noto-color-emoji fonts-liberation2 adwaita-icon-theme
+# --- Plasma on Wayland (no X11 session, no display manager)
+plasma-desktop plasma-mobile kwin-wayland plasma-workspace plasma-nm plasma-pa kscreen
+plasma-systemmonitor maliit-keyboard qt6-wayland xdg-desktop-portal-kde polkit-kde-agent-1
+breeze breeze-gtk-theme kde-config-gtk-style
+# --- audio / network
+pipewire pipewire-pulse wireplumber network-manager
+# --- apps
+konsole dolphin kate falkon okular gwenview ark kcalc
+# --- GPU userspace (Debian Mesa serves DRM render-node devices; KGSL Mesa is built below)
+mesa-vulkan-drivers libgl1-mesa-dri libegl1 libglx-mesa0- libgles2 libglvnd0 mesa-utils-bin vulkan-tools libdrm2
+libinput-bin libxkbcommon0 xkb-data
+# --- build deps for the bridge and Mesa (purged afterwards, see build-deps.txt)
+build-essential meson ninja-build pkg-config git python3 python3-mako python3-yaml python3-packaging
+glslang-tools bison flex libwlroots-0.18-dev libwayland-dev wayland-protocols libxkbcommon-dev
+libdrm-dev libexpat1-dev zlib1g-dev libzstd-dev libvulkan-dev libglvnd-dev libelf-dev
+libwayland-egl-backend-dev

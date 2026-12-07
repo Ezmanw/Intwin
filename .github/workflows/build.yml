@@ -1,0 +1,77 @@
+name: Build Intwin
+
+on:
+  push:
+    branches: ["**"]
+    tags: ["v*"]
+  workflow_dispatch:
+    inputs:
+      release:
+        description: "Publish a GitHub release with the built files"
+        type: boolean
+        default: false
+
+permissions:
+  contents: write
+
+jobs:
+  # Fast sanity check of the Wayland bridge against Debian trixie's wlroots.
+  bridge:
+    runs-on: ubuntu-24.04-arm
+    container: debian:trixie
+    steps:
+      - uses: actions/checkout@v4
+      - run: |
+          apt-get update
+          apt-get install -y --no-install-recommends meson ninja-build gcc pkg-config \
+            libwlroots-0.18-dev libwayland-dev wayland-protocols libxkbcommon-dev
+          meson setup bridge/build bridge && ninja -C bridge/build
+
+  # The Android app (APK).
+  apk:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with: { distribution: temurin, java-version: 17 }
+      - uses: android-actions/setup-android@v3
+      - uses: gradle/actions/setup-gradle@v4
+        with: { gradle-version: "8.14.3" }
+      - name: Build debug APK
+        working-directory: android
+        run: gradle --no-daemon :app:assembleDebug
+      - uses: actions/upload-artifact@v4
+        with:
+          name: intwin-apk
+          path: android/app/build/outputs/apk/debug/*.apk
+
+  # The Debian + Plasma system image the app downloads on first run.
+  rootfs:
+    runs-on: ubuntu-24.04-arm
+    timeout-minutes: 150
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build rootfs
+        run: |
+          sudo apt-get update && sudo apt-get install -y debootstrap zstd
+          sudo ./rootfs/build-rootfs.sh "$PWD/intwin-rootfs-arm64.tar.zst"
+          sha256sum intwin-rootfs-arm64.tar.zst | tee intwin-rootfs-arm64.tar.zst.sha256
+      - uses: actions/upload-artifact@v4
+        with:
+          name: intwin-rootfs
+          path: |
+            intwin-rootfs-arm64.tar.zst
+            intwin-rootfs-arm64.tar.zst.sha256
+          compression-level: 0
+
+  release:
+    if: startsWith(github.ref, 'refs/tags/v') || inputs.release
+    needs: [apk, rootfs, bridge]
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/download-artifact@v4
+        with: { path: out, merge-multiple: true }
+      - uses: softprops/action-gh-release@v2
+        with:
+          tag_name: ${{ startsWith(github.ref, 'refs/tags/v') && github.ref_name || format('build-{0}', github.run_number) }}
+          files: out/*

@@ -1,0 +1,31 @@
+#!/bin/sh
+# Switches Plasma between phone and laptop layouts when the Android app reports
+# a posture change (e.g. the foldable is half-folded into laptop mode).
+STATE=/run/intwin/display.env
+cur=""
+class() { case "$1" in laptop|book) echo desktop;; *) echo mobile;; esac; }
+apply_scale() {
+  s=$(awk "BEGIN{printf \"%.2f\", ${INTWIN_SCALE_PCT:-100}/100}")
+  out=$(kscreen-doctor -o 2>/dev/null | awk '/^Output:/{print $3; exit}')
+  [ -n "$out" ] && kscreen-doctor "output.$out.scale.$s" >/dev/null 2>&1
+}
+while sleep 0.4; do
+  [ -f "$STATE" ] || continue
+  . "$STATE"
+  want=$(class "$INTWIN_POSTURE")
+  sig="$want:$INTWIN_SCALE_PCT"
+  [ "$sig" = "$cur" ] && continue
+  first=$([ -z "$cur" ] && echo 1)
+  [ "${cur%%:*}" = "$want" ] || [ -n "$first" ] || {
+    kquitapp6 plasmashell >/dev/null 2>&1; sleep 1
+    if [ "$want" = desktop ]; then
+      PLASMA_PLATFORM=desktop QT_QUICK_CONTROLS_MOBILE=false \
+        plasmashell --replace -p org.kde.plasma.desktop >/dev/null 2>&1 &
+    else
+      PLASMA_PLATFORM=phone:handset QT_QUICK_CONTROLS_MOBILE=true \
+        plasmashell --replace -p org.kde.plasma.mobileshell >/dev/null 2>&1 &
+    fi
+  }
+  cur="$sig"
+  apply_scale
+done

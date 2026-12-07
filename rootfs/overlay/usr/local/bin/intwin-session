@@ -1,0 +1,8 @@
+#!/bin/sh
+# Entry point inside the rootfs: bridge (Wayland host for Android) + Plasma.
+export XDG_RUNTIME_DIR=/run/user/1000
+mkdir -p "$XDG_RUNTIME_DIR" && chmod 700 "$XDG_RUNTIME_DIR"
+[ -f /run/intwin/display.env ] && . /run/intwin/display.env
+eval "$(intwin-gpu)"
+exec intwin-bridge --run-dir /run/intwin --socket intwin-0 \
+  --size "${INTWIN_WIDTH:-1080}x${INTWIN_HEIGHT:-2400}" -- intwin-desktop

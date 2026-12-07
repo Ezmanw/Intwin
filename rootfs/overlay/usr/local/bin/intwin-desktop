@@ -1,0 +1,15 @@
+#!/bin/sh
+# Runs as a client of intwin-bridge: a nested Plasma session (Wayland only).
+. /run/intwin/display.env 2>/dev/null
+eval "$(intwin-gpu)"
+export WAYLAND_DISPLAY=intwin-0
+export QT_QPA_PLATFORM=wayland XDG_SESSION_TYPE=wayland
+export XDG_CURRENT_DESKTOP=KDE KDE_FULL_SESSION=true
+export XDG_CONFIG_DIRS="$HOME/.config/plasma-mobile:/etc/xdg"
+export LANG=${LANG:-C.UTF-8}
+export MOZ_ENABLE_WAYLAND=1 GDK_BACKEND=wayland SDL_VIDEODRIVER=wayland
+unset DISPLAY
+case "$INTWIN_POSTURE" in
+  laptop|book) exec dbus-run-session -- startplasma-wayland ;;
+  *)           exec dbus-run-session -- startplasmamobile ;;
+esac

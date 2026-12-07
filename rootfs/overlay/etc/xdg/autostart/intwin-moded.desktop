@@ -1,0 +1,6 @@
+[Desktop Entry]
+Type=Application
+Name=Intwin mode switcher
+Exec=/usr/local/bin/intwin-moded
+X-KDE-autostart-phase=2
+NoDisplay=true
