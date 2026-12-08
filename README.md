@@ -7,7 +7,7 @@ GPU acceleration, native multi-touch, and a **foldable-aware laptop mode**.
 
 1. Install the APK (from the latest [release](../../releases) or the build artifacts).
 2. Open **Intwin** and tap the big button. It walks you through:
-   - **Root check** – Intwin uses root (Magisk / KernelSU) so Linux gets direct access to the GPU and input.
+   - **Device check** – **no root needed**.
    - **GPU check** – shows what acceleration you'll get.
    - **Download & set up Linux** – resumable, checksummed, Wi-Fi aware.
 3. Tap **Start Linux**.
@@ -21,7 +21,7 @@ On non-foldables you can force the laptop layout from that menu.
 
 | Hardware | Path | Status |
 |---|---|---|
-| Snapdragon / Adreno, stock Android kernel (`/dev/kgsl-3d0`) | Mesa **Turnip** (KGSL backend) + **Zink** for GL | Accelerated (built from Mesa 25.3) |
+| Snapdragon / Adreno, stock Android kernel (`/dev/kgsl-3d0`, which normal apps may open) | Mesa **Turnip** (KGSL backend) + **Zink** for GL | Accelerated (built from Mesa 25.3) |
 | Any GPU exposing a DRM render node (`/dev/dri/renderD*`: msm, panfrost, panthor) | Debian Mesa | Accelerated |
 | Mali with Android's `kbase` driver (`/dev/mali0`) | – | Mesa has no kbase backend yet → software (llvmpipe) |
 
@@ -31,7 +31,7 @@ A zero-copy `AHardwareBuffer` path is the next step.
 ## How it works
 
 ```
-Android app (Kotlin)                          Debian chroot (arm64)
+Android app (Kotlin)                          Debian under proot (arm64)
 ┌──────────────────────┐   unix socket       ┌──────────────────────────────────────┐
 │ DesktopActivity       │◄── frames (shm) ───│ intwin-bridge (wlroots, pixman)      │
 │  fold sensor→posture  │─── touch/ptr/key ─►│   └─ nested KWin + Plasma (Wayland)  │
@@ -54,4 +54,6 @@ CI does everything (push, or *Actions → Build Intwin → Run workflow*). The r
 
 ## Requirements / limits
 
-Android 10+, arm64, **root**. Not yet tested across devices — please file issues with the app's *Share diagnostics* text.
+Android 10+, arm64. **No root.** Linux runs under [proot](https://proot-me.github.io/) (userspace chroot, taken from Termux's Android build);
+the app targets SDK 28 on purpose, like Termux, because newer targets may not execute files from app storage — so it's sideloaded, not on Play.
+Android 12+ may kill background processes: keep the notification and exempt Intwin from battery optimisation. proot costs some speed on process-heavy work. Not yet tested across devices — please file issues with the app's *Share diagnostics* text.

@@ -33,7 +33,7 @@ class MainActivity : AppCompatActivity() {
     private lateinit var status: TextView
     private val installer by lazy { Installer(s) }
 
-    private var root: Boolean? = null
+    private var compat: Boolean? = null
     private var gpu: GpuInfo? = null
     @Volatile private var busy = false
     private val notifPerm = registerForActivityResult(ActivityResultContracts.RequestPermission()) { }
@@ -69,32 +69,32 @@ class MainActivity : AppCompatActivity() {
         super.onResume()
         Session.listener = { runOnUiThread { render() } }
         render()
-        if (root == null) checkEnvironment()
+        if (compat == null) checkEnvironment()
     }
 
     override fun onPause() { Session.listener = null; super.onPause() }
 
     private fun checkEnvironment() {
         thread {
-            val r = RootShell.hasRoot()
-            val g = if (r) GpuProbe.detect() else null
-            runOnUiThread { root = r; gpu = g; render() }
+            val ok = Build.SUPPORTED_ABIS.contains("arm64-v8a") && Proot.available(this)
+            val g = GpuProbe.detect()
+            runOnUiThread { compat = ok; gpu = g; render() }
         }
     }
 
     private fun render() {
         steps.removeAllViews()
         steps.addView(step(
-            if (root == true) Mark.OK else if (root == false) Mark.BAD else Mark.WAIT,
-            "Root access",
-            when (root) {
-                true -> "Granted."
-                false -> "Not available. Intwin needs root (Magisk or KernelSU) to give Linux direct access to your GPU and touchscreen. Tap “Check again” after installing it and allowing Intwin."
-                null -> "Checking… approve the pop-up from your root manager."
+            if (compat == true) Mark.OK else if (compat == false) Mark.BAD else Mark.WAIT,
+            "Your device",
+            when (compat) {
+                true -> "Compatible. No root needed."
+                false -> "Intwin needs a 64-bit ARM (arm64) Android phone or tablet."
+                null -> "Checking…"
             }))
         steps.addView(step(
             if (gpu == null) Mark.WAIT else if (gpu!!.accelerated) Mark.OK else Mark.WARN,
-            "Graphics", gpu?.let { "${it.title}. ${it.detail}" } ?: "Checks after root is granted."))
+            "Graphics", gpu?.let { "${it.title}. ${it.detail}" } ?: "Checking…"))
         steps.addView(step(
             if (s.installed) Mark.OK else Mark.TODO, "Linux system",
             if (s.installed) "Debian with KDE Plasma is installed." else "Debian + KDE Plasma (about 700 MB download, ~3 GB on disk)."))
@@ -103,7 +103,7 @@ class MainActivity : AppCompatActivity() {
         val running = Session.state == Session.State.RUNNING || Session.state == Session.State.STARTING
         when {
             busy -> { primary.isEnabled = false }
-            root != true -> { primary.isEnabled = root != null; primary.text = "Check again"; primary.setOnClickListener { root = null; gpu = null; render(); checkEnvironment() } }
+            compat != true -> { primary.isEnabled = false; primary.text = if (compat == null) "Checking…" else "Not supported on this device" }
             !s.installed -> { primary.isEnabled = true; primary.text = "Download & set up Linux"; primary.setOnClickListener { confirmDownload() } }
             running -> { primary.isEnabled = true; primary.text = "Open Linux"; primary.setOnClickListener { open() } }
             else -> { primary.isEnabled = true; primary.text = "Start Linux"; primary.setOnClickListener { open() } }
@@ -148,16 +148,16 @@ class MainActivity : AppCompatActivity() {
         AlertDialog.Builder(this).setTitle("System image address")
             .setMessage("Leave as is unless you build your own image.").setView(url)
             .setPositiveButton("Save") { _, _ -> s.imageUrl = url.text.toString().trim() }
-            .setNeutralButton("Reinstall Linux") { _, _ -> RootShell.run("rm -rf '${s.rootfs.absolutePath}'", 300); render() }
+            .setNeutralButton("Reinstall Linux") { _, _ -> thread { s.rootfs.walkBottomUp().forEach { it.setWritable(true, true); it.delete() }; runOnUiThread { render() } } }
             .setNegativeButton("Cancel", null).show()
     }
 
     private fun shareDiagnostics() {
         thread {
             val log = runCatching { s.logFile.readText().takeLast(6000) }.getOrDefault("(no session log yet)")
-            val gpuStatus = RootShell.run("cat '${s.runDir.absolutePath}/gpu.status' 2>/dev/null").out
+            val gpuStatus = runCatching { java.io.File(s.runDir, "gpu.status").readText() }.getOrDefault("")
             val txt = "Intwin ${BuildConfigVersion}\n${Build.MANUFACTURER} ${Build.MODEL} (${Build.SOC_MODEL}) Android ${Build.VERSION.RELEASE}\n" +
-                "root=$root gpu=${gpu?.title}\n$gpuStatus\n\n$log"
+                "gpu=${gpu?.title}\n$gpuStatus\n\n$log"
             runOnUiThread { startActivity(Intent.createChooser(Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, txt), "Share diagnostics")) }
         }
     }

@@ -51,12 +51,9 @@ class SessionService : Service() {
     private fun run(w: Int, h: Int, scale: Int, posture: Int) {
         val s = Settings(this)
         try {
-            val script = File(filesDir, "intwin-launch.sh")
-            assets.open("intwin-launch.sh").use { i -> script.outputStream().use { i.copyTo(it) } }
             val link = BridgeLink(s.runDir).also { it.start() }
             Session.link = link
-            val cmd = "sh '${script.absolutePath}' '${s.rootfs.absolutePath}' '${s.runDir.absolutePath}' ${w}x$h $scale $posture"
-            val p = RootShell.start(cmd); proc = p
+            val p = Proot.launch(this, s, w, h, scale, posture); proc = p
             link.onConnectionChanged = { up -> if (up) Session.set(Session.State.RUNNING) }
             s.logFile.outputStream().use { log -> p.inputStream.copyTo(log) }
             val code = p.waitFor()
@@ -74,14 +71,14 @@ class SessionService : Service() {
     }
 
     private fun friendlyError(code: Int, s: Settings): String = when (code) {
-        2 -> "The Linux system image is missing. Open Intwin and run setup again."
-        3 -> "Couldn't connect Linux to your device's hardware. Your root manager may have blocked it."
+        137, 143 -> "Android stopped the Linux session to save resources. Keep Intwin's notification visible and exclude Intwin from battery optimisation."
         else -> "Linux stopped unexpectedly (code $code). Use “Share diagnostics” on the home screen so it can be fixed."
     }
 
     private fun stopSession() {
         Session.set(Session.State.STOPPED)
-        Thread { RootShell.run("pkill -f intwin-bridge; pkill -f 'intwin-launch.sh'", 10); proc?.destroy() }.start()
+        proc?.destroy()
+        Thread { Thread.sleep(2000); proc?.destroyForcibly() }.start()
     }
 
     private fun notification(): Notification {

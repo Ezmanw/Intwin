@@ -9,7 +9,9 @@ android {
     defaultConfig {
         applicationId = "dev.intwin"
         minSdk = 29
-        targetSdk = 35
+        // targetSdk 28 is deliberate: Android 10+ forbids executing files from app storage
+        // for newer targets, and the Linux image is exactly that (same approach as Termux).
+        targetSdk = 28
         versionCode = 1
         versionName = "0.1.0"
         ndk { abiFilters += "arm64-v8a" }
@@ -22,7 +24,10 @@ android {
         targetCompatibility = JavaVersion.VERSION_17
     }
     kotlinOptions { jvmTarget = "17" }
-    packaging { resources.excludes += setOf("META-INF/*.kotlin_module") }
+    packaging {
+        jniLibs { useLegacyPackaging = true } // proot must exist as real files on disk
+        resources.excludes += setOf("META-INF/*.kotlin_module")
+    }
 }
 
 dependencies {

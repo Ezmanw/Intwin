@@ -91,10 +91,10 @@ class Installer(private val s: Settings) {
         } }
     }
 
-    /** Unpack the tarball. Ownership is fixed up afterwards with a single root call. */
+    /** Unpack the tarball. Runs as the app user; proot presents everything as uid 1000 at runtime. */
     fun extract(p: Progress) {
         val dest = s.rootfs
-        RootShell.run("rm -rf '${dest.absolutePath}'", 300)
+        dest.walkBottomUp().forEach { it.setWritable(true, true); it.delete() }
         dest.mkdirs()
         val src = s.downloadFile
         val total = src.length().toFloat()
@@ -130,11 +130,7 @@ class Installer(private val s: Settings) {
         for ((d, m) in dirModes.asReversed()) try { Os.chmod(d.path, m and 0xFFF) } catch (_: Exception) {}
 
         p.update("Finishing up", 1f)
-        val r = RootShell.run(
-            "chown -R 0:0 '${dest.absolutePath}' && " +
-            "chown -R 1000:1000 '${dest.absolutePath}/home/intwin' && " +
-            "chmod 755 '${dest.absolutePath}' && touch '${dest.absolutePath}/.intwin-installed'", 600)
-        if (!r.ok) throw InstallException("Root access was denied", "Allow Intwin in your root manager (Magisk / KernelSU) and try again.")
+        File(dest, ".intwin-installed").writeText("ok")
         s.downloadFile.delete()
     }
 
